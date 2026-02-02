@@ -1,0 +1,181 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>AI Client Follow-Up Engine</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+  <link rel="stylesheet" href="/css/style.css">
+</head>
+<body>
+  <header>
+    <div class="container">
+      <h1>AI Client Follow-Up Engine</h1>
+      <nav>
+        <a href="/" class="active">New Draft</a>
+        <a href="/dashboard">Dashboard</a>
+      </nav>
+    </div>
+  </header>
+
+  <main class="container">
+    <div class="input-section" id="inputSection">
+      <h2>Generate Follow-Up Emails</h2>
+      <p class="subtitle">Enter client details to generate 3 personalized email variations</p>
+
+      <form id="draftForm">
+        <div class="form-row">
+          <div class="form-group">
+            <label for="clientName">Client Name *</label>
+            <input type="text" id="clientName" name="clientName" placeholder="John Smith" required>
+          </div>
+          <div class="form-group">
+            <label for="industry">Industry *</label>
+            <select id="industry" name="industry" required>
+              <option value="">Select industry...</option>
+              <option value="Technology">Technology</option>
+              <option value="Healthcare">Healthcare</option>
+              <option value="Finance">Finance</option>
+              <option value="Real Estate">Real Estate</option>
+              <option value="Retail">Retail</option>
+              <option value="Manufacturing">Manufacturing</option>
+              <option value="Education">Education</option>
+              <option value="Marketing">Marketing</option>
+              <option value="Legal">Legal</option>
+              <option value="Consulting">Consulting</option>
+              <option value="Other">Other</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="form-group">
+          <label for="previousInteraction">Previous Interaction Summary (max 200 chars)</label>
+          <textarea id="previousInteraction" name="previousInteraction" rows="3" maxlength="200"
+            placeholder="Discussed pricing options and timeline for Q2 implementation..."></textarea>
+          <span class="char-count"><span id="charCount">0</span>/200</span>
+        </div>
+
+        <div class="form-row">
+          <div class="form-group">
+            <label for="daysAgo">Days Since Last Contact</label>
+            <select id="daysAgo" name="daysAgo">
+              <option value="3">3 days</option>
+              <option value="7" selected>7 days</option>
+              <option value="14">14 days</option>
+              <option value="30">30+ days</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label for="behavior">Client Behavior</label>
+            <select id="behavior" name="behavior">
+              <option value="no response">No response</option>
+              <option value="opened email">Opened email</option>
+              <option value="clicked link">Clicked link</option>
+              <option value="replied">Replied</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="form-group">
+          <label for="goal">Follow-Up Goal *</label>
+          <select id="goal" name="goal" required>
+            <option value="">Select goal...</option>
+            <option value="re-engage">Re-engage (restart conversation)</option>
+            <option value="provide value">Provide Value (share resource/insight)</option>
+            <option value="close deal">Close Deal (move to commitment)</option>
+            <option value="final notice">Final Notice (last attempt before moving on)</option>
+          </select>
+        </div>
+
+        <button type="submit" class="btn-primary" id="submitBtn">
+          <span class="btn-text">Generate Email Drafts</span>
+          <span class="btn-loading" style="display: none;">Generating 3 variations...</span>
+        </button>
+      </form>
+    </div>
+
+    <div id="results" class="results-section" style="display: none;">
+      <div class="result-header">
+        <h2>Email Drafts for <span id="resultClientName"></span></h2>
+        <div class="result-actions">
+          <button onclick="resetForm()" class="btn-secondary">New Draft</button>
+        </div>
+      </div>
+
+      <div class="email-grid">
+        <div class="email-card gentle">
+          <div class="email-header">
+            <h3>Gentle Approach</h3>
+            <span class="email-badge">Friendly, low-pressure</span>
+          </div>
+          <div class="email-content" id="gentleEmail"></div>
+          <div class="email-actions">
+            <button onclick="copyEmail('gentle')" class="btn-copy" id="copyGentle">Copy to Clipboard</button>
+            <div class="status-toggles">
+              <label class="toggle-label">
+                <input type="checkbox" id="gentleSent" onchange="updateStatus('gentle', 'sent', this.checked)">
+                <span>Sent</span>
+              </label>
+              <label class="toggle-label">
+                <input type="checkbox" id="gentleReplied" onchange="updateStatus('gentle', 'replied', this.checked)">
+                <span>Got Reply</span>
+              </label>
+            </div>
+          </div>
+        </div>
+
+        <div class="email-card value-first">
+          <div class="email-header">
+            <h3>Value-First Approach</h3>
+            <span class="email-badge">Share resource/insight</span>
+          </div>
+          <div class="email-content" id="valueFirstEmail"></div>
+          <div class="email-actions">
+            <button onclick="copyEmail('valueFirst')" class="btn-copy" id="copyValueFirst">Copy to Clipboard</button>
+            <div class="status-toggles">
+              <label class="toggle-label">
+                <input type="checkbox" id="valueFirstSent" onchange="updateStatus('valueFirst', 'sent', this.checked)">
+                <span>Sent</span>
+              </label>
+              <label class="toggle-label">
+                <input type="checkbox" id="valueFirstReplied" onchange="updateStatus('valueFirst', 'replied', this.checked)">
+                <span>Got Reply</span>
+              </label>
+            </div>
+          </div>
+        </div>
+
+        <div class="email-card direct">
+          <div class="email-header">
+            <h3>Direct Approach</h3>
+            <span class="email-badge">Clear ask, deadline</span>
+          </div>
+          <div class="email-content" id="directEmail"></div>
+          <div class="email-actions">
+            <button onclick="copyEmail('direct')" class="btn-copy" id="copyDirect">Copy to Clipboard</button>
+            <div class="status-toggles">
+              <label class="toggle-label">
+                <input type="checkbox" id="directSent" onchange="updateStatus('direct', 'sent', this.checked)">
+                <span>Sent</span>
+              </label>
+              <label class="toggle-label">
+                <input type="checkbox" id="directReplied" onchange="updateStatus('direct', 'replied', this.checked)">
+                <span>Got Reply</span>
+              </label>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="tip-box">
+        <strong>Tip:</strong> Copy your preferred email, paste into your email client, and personalize further if needed. Mark "Sent" and "Got Reply" to track effectiveness in the dashboard.
+      </div>
+    </div>
+  </main>
+
+  <script src="/js/app.js"></script>
+</body>
+</html>

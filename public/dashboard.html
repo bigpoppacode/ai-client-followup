@@ -1,0 +1,330 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>AI Client Follow-Up - Dashboard</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+  <link rel="stylesheet" href="/css/style.css">
+</head>
+<body>
+  <header>
+    <div class="container">
+      <h1>AI Client Follow-Up Engine</h1>
+      <nav>
+        <a href="/">New Draft</a>
+        <a href="/dashboard" class="active">Dashboard</a>
+      </nav>
+    </div>
+  </header>
+
+  <main class="container">
+    <h2>Draft History & Analytics</h2>
+
+    <div class="stats-row">
+      <div class="stat-card">
+        <span class="stat-number" id="totalDrafts">0</span>
+        <span class="stat-label">Total Drafts</span>
+      </div>
+      <div class="stat-card sent">
+        <span class="stat-number" id="totalSent">0</span>
+        <span class="stat-label">Emails Sent</span>
+      </div>
+      <div class="stat-card replied">
+        <span class="stat-number" id="totalReplied">0</span>
+        <span class="stat-label">Replies Received</span>
+      </div>
+      <div class="stat-card rate">
+        <span class="stat-number" id="responseRate">0%</span>
+        <span class="stat-label">Response Rate</span>
+      </div>
+    </div>
+
+    <div class="analytics-section">
+      <div class="analytics-card">
+        <h3>Effectiveness by Approach</h3>
+        <div id="approachStats" class="approach-stats">
+          <div class="approach-row">
+            <span class="approach-name gentle-badge">Gentle</span>
+            <div class="approach-bar">
+              <div class="bar-fill gentle-fill" id="gentleBar"></div>
+            </div>
+            <span class="approach-rate" id="gentleRate">0%</span>
+          </div>
+          <div class="approach-row">
+            <span class="approach-name value-badge">Value-First</span>
+            <div class="approach-bar">
+              <div class="bar-fill value-fill" id="valueBar"></div>
+            </div>
+            <span class="approach-rate" id="valueRate">0%</span>
+          </div>
+          <div class="approach-row">
+            <span class="approach-name direct-badge">Direct</span>
+            <div class="approach-bar">
+              <div class="bar-fill direct-fill" id="directBar"></div>
+            </div>
+            <span class="approach-rate" id="directRate">0%</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="analytics-card">
+        <h3>Performance by Industry</h3>
+        <div id="industryStats" class="industry-stats">
+          <p class="empty-message">No industry data yet</p>
+        </div>
+      </div>
+    </div>
+
+    <div class="filter-section">
+      <input type="text" id="searchInput" placeholder="Search by client name..." class="search-input">
+      <select id="industryFilter" class="filter-select">
+        <option value="">All Industries</option>
+      </select>
+    </div>
+
+    <div class="drafts-list" id="draftsList">
+      <p class="loading">Loading drafts...</p>
+    </div>
+  </main>
+
+  <script>
+    let allDrafts = [];
+
+    async function loadData() {
+      try {
+        const [draftsRes, statsRes] = await Promise.all([
+          fetch('/api/drafts'),
+          fetch('/api/drafts/stats')
+        ]);
+
+        const draftsData = await draftsRes.json();
+        const statsData = await statsRes.json();
+
+        if (statsData.success) {
+          displayStats(statsData.stats);
+        }
+
+        if (draftsData.success) {
+          allDrafts = draftsData.drafts;
+          populateIndustryFilter(allDrafts);
+          renderDrafts(allDrafts);
+        }
+      } catch (error) {
+        document.getElementById('draftsList').innerHTML =
+          '<p class="error">Failed to load drafts</p>';
+      }
+    }
+
+    function displayStats(stats) {
+      document.getElementById('totalDrafts').textContent = stats.totalDrafts;
+      document.getElementById('totalSent').textContent = stats.totalSent;
+      document.getElementById('totalReplied').textContent = stats.totalReplied;
+      document.getElementById('responseRate').textContent = stats.responseRate + '%';
+
+      // Approach stats
+      const approaches = ['gentle', 'valueFirst', 'direct'];
+      approaches.forEach(approach => {
+        const data = stats.approachStats[approach];
+        const rate = data.sent > 0 ? Math.round((data.replied / data.sent) * 100) : 0;
+        const barId = approach === 'valueFirst' ? 'valueBar' : approach + 'Bar';
+        const rateId = approach === 'valueFirst' ? 'valueRate' : approach + 'Rate';
+
+        document.getElementById(barId).style.width = rate + '%';
+        document.getElementById(rateId).textContent = rate + '% (' + data.replied + '/' + data.sent + ')';
+      });
+
+      // Industry stats
+      const industryContainer = document.getElementById('industryStats');
+      const industries = Object.entries(stats.industryStats);
+
+      if (industries.length === 0) {
+        industryContainer.innerHTML = '<p class="empty-message">No industry data yet</p>';
+      } else {
+        industryContainer.innerHTML = industries.map(([industry, data]) => {
+          const rate = data.sent > 0 ? Math.round((data.replied / data.sent) * 100) : 0;
+          return `
+            <div class="industry-row">
+              <span class="industry-name">${escapeHtml(industry)}</span>
+              <span class="industry-count">${data.total} drafts</span>
+              <span class="industry-rate">${rate}% response rate</span>
+            </div>
+          `;
+        }).join('');
+      }
+    }
+
+    function populateIndustryFilter(drafts) {
+      const industries = [...new Set(drafts.map(d => d.industry).filter(Boolean))];
+      const select = document.getElementById('industryFilter');
+
+      industries.forEach(industry => {
+        const option = document.createElement('option');
+        option.value = industry;
+        option.textContent = industry;
+        select.appendChild(option);
+      });
+    }
+
+    function renderDrafts(drafts) {
+      const container = document.getElementById('draftsList');
+
+      if (drafts.length === 0) {
+        container.innerHTML = '<p class="empty">No drafts yet. <a href="/">Generate your first email drafts</a></p>';
+        return;
+      }
+
+      container.innerHTML = drafts.map(d => `
+        <div class="draft-card">
+          <div class="draft-header">
+            <div class="draft-title">
+              <h3>${escapeHtml(d.clientName)}</h3>
+              <span class="draft-industry">${escapeHtml(d.industry)}</span>
+            </div>
+            <span class="draft-date">${formatDate(d.createdAt)}</span>
+          </div>
+          <div class="draft-meta">
+            <span class="meta-item">Goal: ${escapeHtml(d.goal)}</span>
+            <span class="meta-item">${d.daysAgo} days since contact</span>
+            <span class="meta-item">Behavior: ${escapeHtml(d.behavior)}</span>
+          </div>
+          <div class="draft-status">
+            ${getStatusBadges(d.emails)}
+          </div>
+          <div class="draft-actions">
+            <button onclick="toggleDetails('${d.id}')" class="btn-small">View Emails</button>
+            <button onclick="deleteDraft('${d.id}')" class="btn-small btn-danger">Delete</button>
+          </div>
+          <div id="details-${d.id}" class="draft-details" style="display: none;">
+            ${renderEmailPreviews(d)}
+          </div>
+        </div>
+      `).join('');
+    }
+
+    function getStatusBadges(emails) {
+      const types = ['gentle', 'valueFirst', 'direct'];
+      return types.map(type => {
+        const email = emails[type];
+        let statusClass = '';
+        let statusText = type === 'valueFirst' ? 'Value-First' : type.charAt(0).toUpperCase() + type.slice(1);
+
+        if (email.replied) {
+          statusClass = 'status-replied';
+          statusText += ' - Replied';
+        } else if (email.sent) {
+          statusClass = 'status-sent';
+          statusText += ' - Sent';
+        } else {
+          statusClass = 'status-draft';
+          statusText += ' - Draft';
+        }
+
+        return `<span class="status-badge ${statusClass}">${statusText}</span>`;
+      }).join('');
+    }
+
+    function renderEmailPreviews(draft) {
+      const types = [
+        { key: 'gentle', label: 'Gentle' },
+        { key: 'valueFirst', label: 'Value-First' },
+        { key: 'direct', label: 'Direct' }
+      ];
+
+      return types.map(({ key, label }) => {
+        const email = draft.emails[key];
+        return `
+          <div class="email-preview ${key}">
+            <div class="email-preview-header">
+              <strong>${label}</strong>
+              <button onclick="copyText('${escapeHtml(email.text.replace(/'/g, "\\'").replace(/\n/g, "\\n"))}')" class="btn-copy-small">Copy</button>
+            </div>
+            <div class="email-preview-text">${escapeHtml(email.text)}</div>
+            <div class="email-preview-status">
+              <label>
+                <input type="checkbox" ${email.sent ? 'checked' : ''}
+                  onchange="updateDraftStatus('${draft.id}', '${key}', 'sent', this.checked)">
+                Sent
+              </label>
+              <label>
+                <input type="checkbox" ${email.replied ? 'checked' : ''}
+                  onchange="updateDraftStatus('${draft.id}', '${key}', 'replied', this.checked)">
+                Got Reply
+              </label>
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    function toggleDetails(id) {
+      const details = document.getElementById('details-' + id);
+      details.style.display = details.style.display === 'none' ? 'block' : 'none';
+    }
+
+    async function updateDraftStatus(draftId, emailType, field, value) {
+      try {
+        await fetch(`/api/drafts/${draftId}/${emailType}`, {
+          method: 'PATCH',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ [field]: value })
+        });
+        loadData();
+      } catch (error) {
+        console.error('Failed to update status');
+      }
+    }
+
+    async function deleteDraft(id) {
+      if (!confirm('Delete this draft?')) return;
+      try {
+        await fetch('/api/drafts/' + id, { method: 'DELETE' });
+        loadData();
+      } catch (error) {
+        alert('Failed to delete');
+      }
+    }
+
+    function copyText(text) {
+      const decoded = text.replace(/\\n/g, '\n').replace(/\\'/g, "'");
+      navigator.clipboard.writeText(decoded).then(() => {
+        alert('Copied to clipboard!');
+      });
+    }
+
+    function filterDrafts() {
+      const search = document.getElementById('searchInput').value.toLowerCase();
+      const industry = document.getElementById('industryFilter').value;
+
+      const filtered = allDrafts.filter(d => {
+        const matchesSearch = d.clientName.toLowerCase().includes(search);
+        const matchesIndustry = !industry || d.industry === industry;
+        return matchesSearch && matchesIndustry;
+      });
+
+      renderDrafts(filtered);
+    }
+
+    document.getElementById('searchInput').addEventListener('input', filterDrafts);
+    document.getElementById('industryFilter').addEventListener('change', filterDrafts);
+
+    function formatDate(dateString) {
+      return new Date(dateString).toLocaleDateString('en-US', {
+        month: 'short', day: 'numeric', year: 'numeric', hour: '2-digit', minute: '2-digit'
+      });
+    }
+
+    function escapeHtml(text) {
+      if (!text) return '';
+      const div = document.createElement('div');
+      div.textContent = text;
+      return div.innerHTML;
+    }
+
+    loadData();
+  </script>
+</body>
+</html>
